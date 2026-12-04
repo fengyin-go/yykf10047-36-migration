@@ -22,6 +22,7 @@ from app.services.waste import WasteService
 from app.services.safety import SafetyService
 from app.services.reference import ReferenceService
 from app.services.review import ReviewService
+from app.services.supplement import SupplementService
 
 SERVICES: dict[str, BaseModuleService] = {
     "project": ProjectService(),
@@ -44,6 +45,9 @@ SERVICES: dict[str, BaseModuleService] = {
     "safety": SafetyService(),
     "reference": ReferenceService(),
     "review": ReviewService(),
+    # 实验方案补证清单：权威数据来自版本报表仓库，这里提供通用资源读法。
+    "supplement": SupplementService(),
+    "evidence": SupplementService(),
 }
 
 

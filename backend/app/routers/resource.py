@@ -6,7 +6,7 @@ import io
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
 from app.services import service_for
@@ -47,8 +47,25 @@ def export_entries(
     request: Request,
     keyword: str | None = Query(default=None),
     status: str | None = Query(default=None),
-) -> StreamingResponse:
+) -> Response:
     service = require_service(module)
+    # 迁移过渡期的版本协商：默认（旧脚本不带任何新参数）严格走旧契约，
+    # 列名、次序、BOM 与转义保持原样；显式要求新版契约时转由版本报表服务签发。
+    if module == "conclusion" and _wants_versioned_contract(request):
+        from app.services.conclusion_report import conclusion_report_service
+
+        receipt = conclusion_report_service.issue(query=dict(request.query_params))
+        return Response(
+            content=receipt["csv_text"],
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="conclusion-report-{receipt["receipt_id"]}.csv"',
+                "X-Receipt-Id": receipt["receipt_id"],
+                "X-Receipt-Signature": receipt.get("signature", ""),
+                "X-Contract-Version": "conclusion-report/v2.0",
+                "Cache-Control": "no-store",
+            },
+        )
     filters = {
         key: value.strip()
         for key, value in request.query_params.items()
@@ -96,3 +113,18 @@ def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResu
     service = require_service(module)
     entry, message = service.run_action(entry_id, payload.action.strip())
     return ActionResult(ok=entry is not None, message=message, entry=entry)
+
+
+def _wants_versioned_contract(request: Request) -> bool:
+    """识别显式的新版契约请求参数；旧脚本不带这些参数，永远命中旧实现。"""
+    params = request.query_params
+    contract = (params.get("contract") or params.get("report_contract") or "").strip().lower()
+    version = (params.get("version") or params.get("report_version") or "").strip().lower()
+    flavor = (params.get("report") or params.get("format") or "").strip().lower()
+    if contract in ("v2", "2", "2.0", "versioned", "new", "新版", "版本化"):
+        return True
+    if version in ("v2", "2", "2.0", "versioned"):
+        return True
+    if flavor in ("v2", "versioned", "new"):
+        return True
+    return False

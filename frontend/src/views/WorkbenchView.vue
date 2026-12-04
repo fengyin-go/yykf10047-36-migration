@@ -37,6 +37,8 @@
       <button class="btn ghost" data-testid="reset" type="button" @click="resetFilters">重置条件</button>
     </form>
 
+    <ConclusionReportPanel v-if="meta.key === 'conclusion'" :filters="filters" />
+
     <div class="table-scroll"><table class="data-table">
       <thead>
         <tr>
@@ -96,6 +98,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import ConclusionReportPanel from './ConclusionReportPanel.vue'
 import {
   createEntry,
   downloadEntries,

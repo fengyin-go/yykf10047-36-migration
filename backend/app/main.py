@@ -5,11 +5,13 @@
 """
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.routers import ROUTERS
+from app.services.conclusion_report import ReportContractError
 from app.store import store
 
 app = FastAPI(title="实验记录协作台", version="1.0.0")
@@ -21,6 +23,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(ReportContractError)
+async def report_contract_error_handler(_request: Request, exc: ReportContractError) -> JSONResponse:
+    """版本报表业务错误统一映射为 JSON（回滚冲突 409、回执不存在 404 等）。"""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"ok": False, "error": exc.code, "message": str(exc)},
+    )
 
 @app.get("/api/health")
 def health() -> dict[str, object]:
